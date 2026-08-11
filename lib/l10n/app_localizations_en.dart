@@ -295,4 +295,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get close => 'Close';
+
+  @override
+  String get configurationTitle => 'Configuration required';
+
+  @override
+  String get configurationMissing =>
+      'Supabase mode requires a valid URL and publishable key. Start with the required --dart-define values.';
+
+  @override
+  String get checkingSession => 'Checking administrator session…';
+
+  @override
+  String get signingIn => 'Signing in…';
+
+  @override
+  String get invalidCredentials =>
+      'The email address or password is incorrect.';
+
+  @override
+  String get administratorRequired =>
+      'This account is not an active WISBIN administrator.';
+
+  @override
+  String get networkError =>
+      'Could not reach WISBIN. Check your connection and try again.';
+
+  @override
+  String get noDevice => 'No WISBIN device found';
+
+  @override
+  String get noDeviceDescription =>
+      'Add and activate a device before opening the dashboard.';
+
+  @override
+  String get acknowledge => 'Acknowledge';
+
+  @override
+  String get acknowledged => 'Acknowledged';
+
+  @override
+  String get commandQueued => 'Command queued securely';
+
+  @override
+  String get invalidCommand => 'The command parameters are invalid.';
+
+  @override
+  String get commandFailed => 'The command could not be created.';
+
+  @override
+  String get maintenance => 'Maintenance';
+
+  @override
+  String get errorStatus => 'Error';
 }

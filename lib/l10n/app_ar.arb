@@ -94,5 +94,21 @@
   "offlineMessage": "بيانات المحطة غير متاحة في وضع عدم الاتصال.",
   "errorMessage": "حدث خطأ. يرجى المحاولة مرة أخرى.",
   "success": "تم بنجاح",
-  "close": "إغلاق"
+  "close": "إغلاق",
+  "configurationTitle": "الإعداد مطلوب",
+  "configurationMissing": "يتطلب وضع Supabase رابطاً صحيحاً ومفتاح نشر. شغّل التطبيق مع قيم --dart-define المطلوبة.",
+  "checkingSession": "جارٍ التحقق من جلسة المسؤول…",
+  "signingIn": "جارٍ تسجيل الدخول…",
+  "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+  "administratorRequired": "هذا الحساب ليس مسؤولاً نشطاً في وِزبِن.",
+  "networkError": "تعذر الاتصال بوِزبِن. تحقق من الشبكة وحاول مجدداً.",
+  "noDevice": "لم يتم العثور على جهاز وِزبِن",
+  "noDeviceDescription": "أضف جهازاً وفعّله قبل فتح لوحة التحكم.",
+  "acknowledge": "تأكيد الاطلاع",
+  "acknowledged": "تم الاطلاع",
+  "commandQueued": "تمت إضافة الأمر إلى قائمة الانتظار بأمان",
+  "invalidCommand": "معلمات الأمر غير صحيحة.",
+  "commandFailed": "تعذر إنشاء الأمر.",
+  "maintenance": "صيانة",
+  "errorStatus": "خطأ"
 }

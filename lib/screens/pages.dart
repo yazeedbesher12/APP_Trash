@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/mock_repository.dart';
 import '../domain/waste.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../state/authentication.dart';
 import '../state/preferences.dart';
+import '../state/wisbin_data.dart';
 import '../widgets/preference_toggles.dart';
-import 'login_screen.dart';
 
 Color wasteColor(WasteType type) => switch (type) {
   WasteType.metal => const Color(0xFF64748B),
@@ -22,6 +22,7 @@ class PagePadding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
     padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
     child: SafeArea(
       top: false,
@@ -35,116 +36,217 @@ class PagePadding extends StatelessWidget {
   );
 }
 
-class DashboardPage extends StatelessWidget {
+class _DataStateView extends ConsumerWidget {
+  const _DataStateView({required this.builder});
+  final Widget Function(BuildContext context, WisbinSnapshot snapshot) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final state = ref.watch(wisbinDataProvider);
+    if (state.isLoading && state.snapshot == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 14),
+            Text(l10n.loading),
+          ],
+        ),
+      );
+    }
+    if (state.snapshot == null) {
+      return PagePadding(
+        child: _EmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: l10n.errorMessage,
+          description: l10n.networkError,
+          action: FilledButton.icon(
+            onPressed: ref.read(wisbinDataProvider.notifier).refresh,
+            icon: const Icon(Icons.refresh),
+            label: Text(l10n.retry),
+          ),
+        ),
+      );
+    }
+    final snapshot = state.snapshot!;
+    if (snapshot.device == null) {
+      return PagePadding(
+        child: _EmptyState(
+          icon: Icons.precision_manufacturing_outlined,
+          title: l10n.noDevice,
+          description: l10n.noDeviceDescription,
+          action: FilledButton.icon(
+            onPressed: ref.read(wisbinDataProvider.notifier).refresh,
+            icon: const Icon(Icons.refresh),
+            label: Text(l10n.retry),
+          ),
+        ),
+      );
+    }
+    return Stack(
+      children: [
+        RefreshIndicator(
+          onRefresh: ref.read(wisbinDataProvider.notifier).refresh,
+          child: builder(context, snapshot),
+        ),
+        if (state.isOffline)
+          PositionedDirectional(
+            start: 16,
+            end: 16,
+            top: 0,
+            child: MaterialBanner(
+              content: Text(l10n.offlineMessage),
+              actions: [
+                TextButton(
+                  onPressed: ref.read(wisbinDataProvider.notifier).refresh,
+                  child: Text(l10n.retry),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final metrics = [
-      (Icons.today_outlined, l10n.itemsDisposedToday, '127'),
-      (Icons.all_inclusive, l10n.totalDisposals, '8,432'),
-      (Icons.verified_outlined, l10n.classificationSuccessRate, '94%'),
-      (
-        Icons.local_drink_outlined,
-        l10n.mostDisposedWasteType,
-        WasteType.plastic.label(l10n),
-      ),
-    ];
-    return PagePadding(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionHeading(
-            title: l10n.stationOverview,
-            trailing: _StatusChip(label: l10n.online, color: Colors.green),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth < 620
-                  ? constraints.maxWidth
-                  : (constraints.maxWidth - 36) / 4;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: metrics
-                    .map(
-                      (metric) => SizedBox(
-                        width: width,
-                        child: _MetricCard(
-                          icon: metric.$1,
-                          label: metric.$2,
-                          value: metric.$3,
-                        ),
-                      ),
-                    )
-                    .toList(),
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-          Text(
-            l10n.wasteDistribution,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: MockRepository.distribution.entries.map((entry) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 88,
-                          child: Text(
-                            entry.key.label(l10n),
-                            overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context, WidgetRef ref) => _DataStateView(
+    builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context);
+      final successful = snapshot.events
+          .where((event) => event.succeeded)
+          .length;
+      final successRate = snapshot.events.isEmpty
+          ? 0
+          : (successful * 100 / snapshot.events.length).round();
+      final counts = <WasteType, int>{
+        for (final type in WasteType.values)
+          type: snapshot.events.where((event) => event.type == type).length,
+      };
+      final mostDisposed = WasteType.values.reduce(
+        (left, right) => counts[left]! >= counts[right]! ? left : right,
+      );
+      final total = counts.values.fold<int>(0, (sum, count) => sum + count);
+      final distribution = <WasteType, int>{
+        for (final type in WasteType.values)
+          type: total == 0 ? 0 : (counts[type]! * 100 / total).round(),
+      };
+      final metrics = [
+        (
+          Icons.today_outlined,
+          l10n.itemsDisposedToday,
+          '${snapshot.events.length}',
+        ),
+        (Icons.all_inclusive, l10n.totalDisposals, '${snapshot.events.length}'),
+        (
+          Icons.verified_outlined,
+          l10n.classificationSuccessRate,
+          '$successRate%',
+        ),
+        (
+          Icons.local_drink_outlined,
+          l10n.mostDisposedWasteType,
+          mostDisposed.label(l10n),
+        ),
+      ];
+      return PagePadding(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionHeading(
+              title: l10n.stationOverview,
+              trailing: _DeviceStatusChip(state: snapshot.device!.state),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth < 620
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 36) / 4;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: metrics
+                      .map(
+                        (metric) => SizedBox(
+                          width: width,
+                          child: _MetricCard(
+                            icon: metric.$1,
+                            label: metric.$2,
+                            value: metric.$3,
                           ),
                         ),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: entry.value / 100,
-                              minHeight: 12,
-                              color: wasteColor(entry.key),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+            const SizedBox(height: 24),
+            Text(
+              l10n.wasteDistribution,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: distribution.entries.map((entry) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 88,
+                            child: Text(
+                              entry.key.label(l10n),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 38,
-                          child: Text(
-                            '${entry.value}%',
-                            textAlign: TextAlign.end,
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: entry.value / 100,
+                                minHeight: 12,
+                                color: wasteColor(entry.key),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 38,
+                            child: Text(
+                              '${entry.value}%',
+                              textAlign: TextAlign.end,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-          _SectionHeading(
-            title: l10n.recentActivity,
-            trailing: TextButton(onPressed: () {}, child: Text(l10n.viewAll)),
-          ),
-          const SizedBox(height: 8),
-          ...MockRepository.events
-              .take(3)
-              .map((event) => _EventTile(event: event)),
-        ],
-      ),
-    );
-  }
+            const SizedBox(height: 24),
+            _SectionHeading(
+              title: l10n.recentActivity,
+              trailing: TextButton(onPressed: () {}, child: Text(l10n.viewAll)),
+            ),
+            const SizedBox(height: 8),
+            ...snapshot.events.take(3).map((event) => _EventTile(event: event)),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _MetricCard extends StatelessWidget {
@@ -188,46 +290,48 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-class BinsPage extends StatelessWidget {
+class BinsPage extends ConsumerWidget {
   const BinsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return PagePadding(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.bins,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth < 650
-                  ? constraints.maxWidth
-                  : (constraints.maxWidth - 16) / 2;
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: MockRepository.bins
-                    .map(
-                      (bin) => SizedBox(
-                        width: width,
-                        child: _BinCard(bin: bin),
-                      ),
-                    )
-                    .toList(),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => _DataStateView(
+    builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context);
+      return PagePadding(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.bins,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth < 650
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 16) / 2;
+                return Wrap(
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: snapshot.bins
+                      .map(
+                        (bin) => SizedBox(
+                          width: width,
+                          child: _BinCard(bin: bin),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _BinCard extends StatelessWidget {
@@ -321,62 +425,64 @@ class _BinCard extends StatelessWidget {
   }
 }
 
-class ActivityPage extends StatefulWidget {
+class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
 
   @override
-  State<ActivityPage> createState() => _ActivityPageState();
+  ConsumerState<ActivityPage> createState() => _ActivityPageState();
 }
 
-class _ActivityPageState extends State<ActivityPage> {
+class _ActivityPageState extends ConsumerState<ActivityPage> {
   WasteType? _filter;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final events = _filter == null
-        ? MockRepository.events
-        : MockRepository.events.where((event) => event.type == _filter);
-    return PagePadding(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: Text(l10n.all),
-                  selected: _filter == null,
-                  onSelected: (_) => setState(() => _filter = null),
-                ),
-                const SizedBox(width: 8),
-                ...WasteType.values.map(
-                  (type) => Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      label: Text(type.label(l10n)),
-                      selected: _filter == type,
-                      onSelected: (_) => setState(() => _filter = type),
+  Widget build(BuildContext context) => _DataStateView(
+    builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context);
+      final events = _filter == null
+          ? snapshot.events
+          : snapshot.events.where((event) => event.type == _filter);
+      return PagePadding(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text(l10n.all),
+                    selected: _filter == null,
+                    onSelected: (_) => setState(() => _filter = null),
+                  ),
+                  const SizedBox(width: 8),
+                  ...WasteType.values.map(
+                    (type) => Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: ChoiceChip(
+                        label: Text(type.label(l10n)),
+                        selected: _filter == type,
+                        onSelected: (_) => setState(() => _filter = type),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          if (events.isEmpty)
-            _EmptyState(
-              icon: Icons.history,
-              title: l10n.noActivity,
-              description: l10n.noActivity,
-            )
-          else
-            ...events.map((event) => _EventTile(event: event)),
-        ],
-      ),
-    );
-  }
+            const SizedBox(height: 16),
+            if (events.isEmpty)
+              _EmptyState(
+                icon: Icons.history,
+                title: l10n.noActivity,
+                description: l10n.noActivity,
+              )
+            else
+              ...events.map((event) => _EventTile(event: event)),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _EventTile extends StatelessWidget {
@@ -476,32 +582,65 @@ class _NavigationCard extends StatelessWidget {
   );
 }
 
-class AlertsPage extends StatelessWidget {
+class AlertsPage extends ConsumerWidget {
   const AlertsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final alerts = ref.watch(wisbinDataProvider).snapshot?.alerts ?? const [];
     return _SubPage(
       title: l10n.alerts,
-      child: Column(
-        children: [
-          _AlertCard(
-            icon: Icons.delete_outline,
-            title: l10n.highFillAlert,
-            detail:
-                '${l10n.binNumber(4)} · ${WasteType.other.label(l10n)} · 84%',
-            color: Colors.orange,
-          ),
-          const SizedBox(height: 12),
-          _AlertCard(
-            icon: Icons.psychology_alt_outlined,
-            title: l10n.lowConfidenceAlert,
-            detail: '${WasteType.other.label(l10n)} · ${l10n.confidence(73)}',
-            color: Colors.amber.shade800,
-          ),
-        ],
-      ),
+      child: alerts.isEmpty
+          ? _EmptyState(
+              icon: Icons.notifications_none,
+              title: l10n.noAlerts,
+              description: l10n.noAlertsDescription,
+            )
+          : Column(
+              children: alerts.map((alert) {
+                final isHighFill = alert.alertType == 'high_fill';
+                final fill = (alert.details['fill_percent'] as num?)?.round();
+                final binNumber = alert.details['bin_number'] as int?;
+                final confidence =
+                    ((alert.details['confidence'] as num? ?? 0) * 100).round();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _AlertCard(
+                    icon: isHighFill
+                        ? Icons.delete_outline
+                        : Icons.psychology_alt_outlined,
+                    title: isHighFill
+                        ? l10n.highFillAlert
+                        : l10n.lowConfidenceAlert,
+                    detail: isHighFill && binNumber != null
+                        ? '${l10n.binNumber(binNumber)} · ${fill ?? 0}%'
+                        : l10n.confidence(confidence),
+                    color: switch (alert.severity) {
+                      AlertSeverity.info => Colors.blue,
+                      AlertSeverity.warning => Colors.orange,
+                      AlertSeverity.critical => Theme.of(
+                        context,
+                      ).colorScheme.error,
+                    },
+                    acknowledged: alert.acknowledgedAt != null,
+                    onAcknowledge: () async {
+                      try {
+                        await ref
+                            .read(wisbinDataProvider.notifier)
+                            .acknowledgeAlert(alert.id);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.errorMessage)),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
     );
   }
 }
@@ -512,11 +651,15 @@ class _AlertCard extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.color,
+    required this.acknowledged,
+    required this.onAcknowledge,
   });
   final IconData icon;
   final String title;
   final String detail;
   final Color color;
+  final bool acknowledged;
+  final VoidCallback onAcknowledge;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -528,85 +671,153 @@ class _AlertCard extends StatelessWidget {
         child: Icon(icon),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(detail),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(detail),
+          const SizedBox(height: 8),
+          if (acknowledged)
+            Text(
+              AppLocalizations.of(context).acknowledged,
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            )
+          else
+            TextButton(
+              onPressed: onAcknowledge,
+              child: Text(AppLocalizations.of(context).acknowledge),
+            ),
+        ],
+      ),
     ),
   );
 }
 
-class DeviceControlPage extends StatelessWidget {
+class DeviceControlPage extends ConsumerWidget {
   const DeviceControlPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final device = ref.watch(wisbinDataProvider).snapshot?.device;
     return _SubPage(
       title: l10n.deviceControl,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  _InfoRow(label: l10n.status, value: l10n.online),
-                  const Divider(height: 28),
-                  _InfoRow(label: l10n.deviceMode, value: l10n.automatic),
-                  const Divider(height: 28),
-                  _InfoRow(label: l10n.conveyor, value: l10n.connected),
-                  const Divider(height: 28),
-                  _InfoRow(label: l10n.sortingArm, value: l10n.connected),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.deviceReady))),
-            icon: const Icon(Icons.home_outlined),
-            label: Text(l10n.returnHome),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                icon: Icon(
-                  Icons.warning_amber_rounded,
-                  color: Theme.of(context).colorScheme.error,
-                  size: 42,
+      child: device == null
+          ? _EmptyState(
+              icon: Icons.precision_manufacturing_outlined,
+              title: l10n.noDevice,
+              description: l10n.noDeviceDescription,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        _InfoRow(
+                          label: l10n.status,
+                          value: _deviceStateLabel(l10n, device.state),
+                        ),
+                        const Divider(height: 28),
+                        _InfoRow(label: l10n.deviceMode, value: l10n.automatic),
+                        const Divider(height: 28),
+                        _InfoRow(label: l10n.conveyor, value: l10n.connected),
+                        const Divider(height: 28),
+                        _InfoRow(label: l10n.sortingArm, value: l10n.connected),
+                      ],
+                    ),
+                  ),
                 ),
-                title: Text(l10n.emergencyStopQuestion),
-                content: Text(l10n.emergencyStopDescription),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: Text(l10n.cancel),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => _queueCommand(
+                    context,
+                    ref,
+                    DeviceCommandRequest(
+                      deviceId: device.id,
+                      type: DeviceCommandType.returnHome,
+                      requestId:
+                          'return-home-${DateTime.now().microsecondsSinceEpoch}',
+                    ),
                   ),
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.deviceStopped)),
-                      );
-                    },
-                    child: Text(l10n.confirmStop),
+                  icon: const Icon(Icons.home_outlined),
+                  label: Text(l10n.returnHome),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
                   ),
-                ],
-              ),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      icon: Icon(
+                        Icons.warning_amber_rounded,
+                        color: Theme.of(context).colorScheme.error,
+                        size: 42,
+                      ),
+                      title: Text(l10n.emergencyStopQuestion),
+                      content: Text(l10n.emergencyStopDescription),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text(l10n.cancel),
+                        ),
+                        FilledButton(
+                          onPressed: () async {
+                            Navigator.pop(dialogContext);
+                            await _queueCommand(
+                              context,
+                              ref,
+                              DeviceCommandRequest(
+                                deviceId: device.id,
+                                type: DeviceCommandType.emergencyStop,
+                                requestId:
+                                    'emergency-stop-${DateTime.now().microsecondsSinceEpoch}',
+                              ),
+                            );
+                          },
+                          child: Text(l10n.confirmStop),
+                        ),
+                      ],
+                    ),
+                  ),
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: Text(l10n.emergencyStop),
+                ),
+              ],
             ),
-            icon: const Icon(Icons.stop_circle_outlined),
-            label: Text(l10n.emergencyStop),
-          ),
-        ],
-      ),
     );
+  }
+
+  Future<void> _queueCommand(
+    BuildContext context,
+    WidgetRef ref,
+    DeviceCommandRequest request,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(wisbinDataProvider.notifier).createCommand(request);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.commandQueued)));
+      }
+    } on ArgumentError {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.invalidCommand)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.commandFailed)));
+      }
+    }
   }
 }
 
@@ -645,6 +856,7 @@ class SettingsPage extends ConsumerWidget {
     final notifications = ref.watch(notificationProvider);
     final fill = ref.watch(fillThresholdProvider);
     final confidence = ref.watch(confidenceThresholdProvider);
+    final administrator = ref.watch(adminAuthProvider).administrator;
     return _SubPage(
       title: l10n.settings,
       actions: const [
@@ -719,8 +931,11 @@ class SettingsPage extends ConsumerWidget {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text(l10n.administrator),
-              subtitle: Text(l10n.adminEmail, textDirection: TextDirection.ltr),
+              title: Text(administrator?.fullName ?? l10n.administrator),
+              subtitle: Text(
+                administrator?.email ?? '',
+                textDirection: TextDirection.ltr,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -745,14 +960,10 @@ class SettingsPage extends ConsumerWidget {
                     child: Text(l10n.cancel),
                   ),
                   FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(dialogContext);
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LoginScreen(),
-                        ),
-                        (_) => false,
-                      );
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                      await ref.read(adminAuthProvider.notifier).signOut();
                     },
                     child: Text(l10n.logout),
                   ),
@@ -878,30 +1089,48 @@ class _SectionHeading extends StatelessWidget {
   );
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.color});
-  final String label;
-  final Color color;
+String _deviceStateLabel(AppLocalizations l10n, DeviceState state) =>
+    switch (state) {
+      DeviceState.online => l10n.online,
+      DeviceState.offline => l10n.offline,
+      DeviceState.busy => l10n.busy,
+      DeviceState.maintenance => l10n.maintenance,
+      DeviceState.error => l10n.errorStatus,
+    };
+
+class _DeviceStatusChip extends StatelessWidget {
+  const _DeviceStatusChip({required this.state});
+  final DeviceState state;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(40),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.circle, size: 9, color: color),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(color: color, fontWeight: FontWeight.bold),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final color = switch (state) {
+      DeviceState.online => Colors.green,
+      DeviceState.offline => Colors.grey,
+      DeviceState.busy => Colors.blue,
+      DeviceState.maintenance => Colors.orange,
+      DeviceState.error => Theme.of(context).colorScheme.error,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(40),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.circle, size: 9, color: color),
+          const SizedBox(width: 6),
+          Text(
+            _deviceStateLabel(l10n, state),
+            style: TextStyle(color: color, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyState extends StatelessWidget {
@@ -909,10 +1138,12 @@ class _EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
+    this.action,
   });
   final IconData icon;
   final String title;
   final String description;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -924,6 +1155,7 @@ class _EmptyState extends StatelessWidget {
         Text(title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 5),
         Text(description, textAlign: TextAlign.center),
+        if (action != null) ...[const SizedBox(height: 16), action!],
       ],
     ),
   );

@@ -296,4 +296,55 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get close => 'إغلاق';
+
+  @override
+  String get configurationTitle => 'الإعداد مطلوب';
+
+  @override
+  String get configurationMissing =>
+      'يتطلب وضع Supabase رابطاً صحيحاً ومفتاح نشر. شغّل التطبيق مع قيم --dart-define المطلوبة.';
+
+  @override
+  String get checkingSession => 'جارٍ التحقق من جلسة المسؤول…';
+
+  @override
+  String get signingIn => 'جارٍ تسجيل الدخول…';
+
+  @override
+  String get invalidCredentials =>
+      'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+
+  @override
+  String get administratorRequired => 'هذا الحساب ليس مسؤولاً نشطاً في وِزبِن.';
+
+  @override
+  String get networkError =>
+      'تعذر الاتصال بوِزبِن. تحقق من الشبكة وحاول مجدداً.';
+
+  @override
+  String get noDevice => 'لم يتم العثور على جهاز وِزبِن';
+
+  @override
+  String get noDeviceDescription => 'أضف جهازاً وفعّله قبل فتح لوحة التحكم.';
+
+  @override
+  String get acknowledge => 'تأكيد الاطلاع';
+
+  @override
+  String get acknowledged => 'تم الاطلاع';
+
+  @override
+  String get commandQueued => 'تمت إضافة الأمر إلى قائمة الانتظار بأمان';
+
+  @override
+  String get invalidCommand => 'معلمات الأمر غير صحيحة.';
+
+  @override
+  String get commandFailed => 'تعذر إنشاء الأمر.';
+
+  @override
+  String get maintenance => 'صيانة';
+
+  @override
+  String get errorStatus => 'خطأ';
 }

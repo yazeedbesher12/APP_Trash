@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../widgets/preference_toggles.dart';
-import 'main_shell.dart';
+import '../state/authentication.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController(text: 'admin@wisbin.local');
-  final _password = TextEditingController(text: 'wisbin-admin');
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _obscure = true;
 
   @override
@@ -24,17 +25,26 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const MainShell()),
-    );
+    FocusScope.of(context).unfocus();
+    await ref
+        .read(adminAuthProvider.notifier)
+        .signIn(_email.text, _password.text);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final auth = ref.watch(adminAuthProvider);
+    final failureMessage = switch (auth.failure) {
+      AuthFailureKind.invalidCredentials => l10n.invalidCredentials,
+      AuthFailureKind.administratorRequired => l10n.administratorRequired,
+      AuthFailureKind.network => l10n.networkError,
+      AuthFailureKind.unknown => l10n.errorMessage,
+      null => null,
+    };
     return Scaffold(
       body: SafeArea(
         child: Stack(
@@ -135,15 +145,41 @@ class _LoginScreenState extends State<LoginScreen> {
                               onFieldSubmitted: (_) => _submit(),
                             ),
                             const SizedBox(height: 20),
+                            if (failureMessage != null) ...[
+                              Container(
+                                key: const Key('login-error'),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: colors.errorContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  failureMessage,
+                                  style: TextStyle(
+                                    color: colors.onErrorContainer,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             FilledButton.icon(
                               key: const Key('login-button'),
-                              onPressed: _submit,
-                              icon: const Icon(Icons.login),
+                              onPressed: auth.isChecking ? null : _submit,
+                              icon: auth.isChecking
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.login),
                               label: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 13,
                                 ),
-                                child: Text(l10n.login),
+                                child: Text(
+                                  auth.isChecking ? l10n.signingIn : l10n.login,
+                                ),
                               ),
                             ),
                           ],

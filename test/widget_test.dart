@@ -20,6 +20,15 @@ Widget testApp(SharedPreferences preferences) => ProviderScope(
   child: const WisbinApp(),
 );
 
+Future<void> signInToMockApp(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  final fields = find.byType(TextFormField);
+  await tester.enterText(fields.at(0), 'admin@wisbin.local');
+  await tester.enterText(fields.at(1), 'local-test-password');
+  await tester.tap(find.byKey(const Key('login-button')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('switches immediately between light and dark themes', (
     tester,
@@ -86,8 +95,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(testApp(preferences));
-    await tester.tap(find.byKey(const Key('login-button')));
-    await tester.pumpAndSettle();
+    await signInToMockApp(tester);
 
     expect(find.text('العناصر المرمية اليوم'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -98,8 +106,7 @@ void main() {
   ) async {
     final preferences = await mockPreferences({localePreferenceKey: 'en'});
     await tester.pumpWidget(testApp(preferences));
-    await tester.tap(find.byKey(const Key('login-button')));
-    await tester.pumpAndSettle();
+    await signInToMockApp(tester);
 
     final logoBefore = tester.getCenter(
       find.byKey(const Key('dashboard-logo-button')),

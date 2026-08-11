@@ -18,7 +18,7 @@ void main() {
   });
 
   test('all deterministic mock events use their canonical bin', () {
-    for (final event in MockRepository.events) {
+    for (final event in MockWisbinRepository.events) {
       expect(
         event.binNumber,
         event.type.binNumber,
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('all bins are ordered and mapped canonically', () {
-    expect(MockRepository.bins.map((bin) => bin.number), [1, 2, 3, 4]);
-    expect(MockRepository.bins.map((bin) => bin.type), WasteType.values);
+    expect(MockWisbinRepository.bins.map((bin) => bin.number), [1, 2, 3, 4]);
+    expect(MockWisbinRepository.bins.map((bin) => bin.type), WasteType.values);
   });
 }

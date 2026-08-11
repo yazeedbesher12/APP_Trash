@@ -94,5 +94,21 @@
   "offlineMessage": "Station data is unavailable while offline.",
   "errorMessage": "Something went wrong. Please try again.",
   "success": "Success",
-  "close": "Close"
+  "close": "Close",
+  "configurationTitle": "Configuration required",
+  "configurationMissing": "Supabase mode requires a valid URL and publishable key. Start with the required --dart-define values.",
+  "checkingSession": "Checking administrator session…",
+  "signingIn": "Signing in…",
+  "invalidCredentials": "The email address or password is incorrect.",
+  "administratorRequired": "This account is not an active WISBIN administrator.",
+  "networkError": "Could not reach WISBIN. Check your connection and try again.",
+  "noDevice": "No WISBIN device found",
+  "noDeviceDescription": "Add and activate a device before opening the dashboard.",
+  "acknowledge": "Acknowledge",
+  "acknowledged": "Acknowledged",
+  "commandQueued": "Command queued securely",
+  "invalidCommand": "The command parameters are invalid.",
+  "commandFailed": "The command could not be created.",
+  "maintenance": "Maintenance",
+  "errorStatus": "Error"
 }

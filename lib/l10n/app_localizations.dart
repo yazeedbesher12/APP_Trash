@@ -637,6 +637,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get close;
+
+  /// No description provided for @configurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration required'**
+  String get configurationTitle;
+
+  /// No description provided for @configurationMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Supabase mode requires a valid URL and publishable key. Start with the required --dart-define values.'**
+  String get configurationMissing;
+
+  /// No description provided for @checkingSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking administrator session…'**
+  String get checkingSession;
+
+  /// No description provided for @signingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get signingIn;
+
+  /// No description provided for @invalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'The email address or password is incorrect.'**
+  String get invalidCredentials;
+
+  /// No description provided for @administratorRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is not an active WISBIN administrator.'**
+  String get administratorRequired;
+
+  /// No description provided for @networkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach WISBIN. Check your connection and try again.'**
+  String get networkError;
+
+  /// No description provided for @noDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'No WISBIN device found'**
+  String get noDevice;
+
+  /// No description provided for @noDeviceDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and activate a device before opening the dashboard.'**
+  String get noDeviceDescription;
+
+  /// No description provided for @acknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge'**
+  String get acknowledge;
+
+  /// No description provided for @acknowledged.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledged'**
+  String get acknowledged;
+
+  /// No description provided for @commandQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Command queued securely'**
+  String get commandQueued;
+
+  /// No description provided for @invalidCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'The command parameters are invalid.'**
+  String get invalidCommand;
+
+  /// No description provided for @commandFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The command could not be created.'**
+  String get commandFailed;
+
+  /// No description provided for @maintenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance'**
+  String get maintenance;
+
+  /// No description provided for @errorStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get errorStatus;
 }
 
 class _AppLocalizationsDelegate

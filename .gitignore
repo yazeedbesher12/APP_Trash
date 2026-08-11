@@ -33,6 +33,14 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Local environment and secrets. Placeholder examples remain tracked.
+.env
+.env.*
+!.env.example
+!**/.env.example
+supabase/.temp/
+supabase/functions/.env
+
 # Symbolication related
 app.*.symbols
 

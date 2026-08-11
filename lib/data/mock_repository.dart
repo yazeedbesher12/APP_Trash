@@ -1,11 +1,45 @@
-import '../domain/waste.dart';
+import 'dart:async';
 
-abstract final class MockRepository {
+import '../domain/waste.dart';
+import 'wisbin_repository.dart';
+
+class MockWisbinRepository implements WisbinRepository {
+  final _changes = StreamController<void>.broadcast();
+  final List<WisbinAlert> _alerts = [...sampleAlerts];
+  final Map<String, DeviceCommand> _commands = {};
+
+  static const device = WisbinDevice(
+    id: 'mock-device',
+    code: 'WISBIN_MOCK_001',
+    displayName: 'WISBIN',
+    state: DeviceState.online,
+  );
+
   static const bins = <BinStatus>[
-    BinStatus(type: WasteType.metal, fillPercent: 42),
-    BinStatus(type: WasteType.plastic, fillPercent: 76),
-    BinStatus(type: WasteType.paper, fillPercent: 58),
-    BinStatus(type: WasteType.other, fillPercent: 84),
+    BinStatus(
+      id: 'mock-bin-1',
+      deviceId: 'mock-device',
+      type: WasteType.metal,
+      fillPercent: 42,
+    ),
+    BinStatus(
+      id: 'mock-bin-2',
+      deviceId: 'mock-device',
+      type: WasteType.plastic,
+      fillPercent: 76,
+    ),
+    BinStatus(
+      id: 'mock-bin-3',
+      deviceId: 'mock-device',
+      type: WasteType.paper,
+      fillPercent: 58,
+    ),
+    BinStatus(
+      id: 'mock-bin-4',
+      deviceId: 'mock-device',
+      type: WasteType.other,
+      fillPercent: 84,
+    ),
   ];
 
   static final events = <WasteEvent>[
@@ -47,10 +81,142 @@ abstract final class MockRepository {
     ),
   ];
 
+  static final readings = <BinReading>[
+    BinReading(
+      id: 'reading-1',
+      binId: 'mock-bin-1',
+      fillPercent: 42,
+      sensorStatus: 'ok',
+      readingAt: _mockTime,
+    ),
+    BinReading(
+      id: 'reading-2',
+      binId: 'mock-bin-2',
+      fillPercent: 76,
+      sensorStatus: 'ok',
+      readingAt: _mockTime,
+    ),
+    BinReading(
+      id: 'reading-3',
+      binId: 'mock-bin-3',
+      fillPercent: 58,
+      sensorStatus: 'ok',
+      readingAt: _mockTime,
+    ),
+    BinReading(
+      id: 'reading-4',
+      binId: 'mock-bin-4',
+      fillPercent: 84,
+      sensorStatus: 'ok',
+      readingAt: _mockTime,
+    ),
+  ];
+
+  static final _mockTime = DateTime.utc(2026, 8, 11, 12);
+  static final sampleAlerts = <WisbinAlert>[
+    WisbinAlert(
+      id: 'mock-alert-1',
+      deviceId: 'mock-device',
+      binId: 'mock-bin-4',
+      alertType: 'high_fill',
+      severity: AlertSeverity.warning,
+      messageKey: 'alerts.high_fill',
+      details: {'fill_percent': 84, 'bin_number': 4},
+      status: AlertStatus.active,
+      createdAt: _mockTime,
+    ),
+    WisbinAlert(
+      id: 'mock-alert-2',
+      deviceId: 'mock-device',
+      alertType: 'low_confidence',
+      severity: AlertSeverity.info,
+      messageKey: 'alerts.low_confidence',
+      details: {'confidence': 0.73},
+      status: AlertStatus.active,
+      createdAt: _mockTime,
+      acknowledgedAt: _mockTime,
+    ),
+  ];
+
   static const distribution = <WasteType, int>{
     WasteType.metal: 24,
     WasteType.plastic: 38,
     WasteType.paper: 26,
     WasteType.other: 12,
   };
+
+  @override
+  Future<WisbinDevice?> loadDevice() async => device;
+  @override
+  Future<List<BinStatus>> loadBins(String deviceId) async => bins;
+  @override
+  Future<List<WasteEvent>> loadRecentWasteEvents(
+    String deviceId, {
+    int limit = 100,
+  }) async => events.take(limit).toList();
+  @override
+  Future<List<BinReading>> loadRecentBinReadings(
+    List<String> binIds, {
+    int limit = 100,
+  }) async => readings
+      .where((item) => binIds.contains(item.binId))
+      .take(limit)
+      .toList();
+  @override
+  Future<List<WisbinAlert>> loadAlerts(String deviceId) async =>
+      List.unmodifiable(_alerts);
+
+  @override
+  Future<void> acknowledgeAlert(String alertId) async {
+    final index = _alerts.indexWhere((alert) => alert.id == alertId);
+    if (index < 0) throw StateError('Alert not found');
+    final alert = _alerts[index];
+    _alerts[index] = WisbinAlert(
+      id: alert.id,
+      deviceId: alert.deviceId,
+      binId: alert.binId,
+      alertType: alert.alertType,
+      severity: alert.severity,
+      messageKey: alert.messageKey,
+      details: alert.details,
+      status: alert.status,
+      createdAt: alert.createdAt,
+      acknowledgedAt: DateTime.now(),
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<DeviceCommand> createCommand(DeviceCommandRequest request) async {
+    request.validate();
+    final existing = _commands.values
+        .where(
+          (item) =>
+              item.deviceId == request.deviceId &&
+              item.requestId == request.requestId,
+        )
+        .firstOrNull;
+    if (existing != null) return existing;
+    final command = DeviceCommand(
+      id: 'mock-command-${_commands.length + 1}',
+      deviceId: request.deviceId,
+      type: request.type,
+      status: DeviceCommandStatus.queued,
+      requestId: request.requestId,
+      createdAt: DateTime.now(),
+      expiresAt: DateTime.now().add(request.expiresIn),
+      parameters: request.parameters,
+    );
+    _commands[command.id] = command;
+    _changes.add(null);
+    return command;
+  }
+
+  @override
+  Future<DeviceCommand?> loadCommand(String commandId) async =>
+      _commands[commandId];
+  @override
+  Stream<void> watchChanges() => _changes.stream;
+  @override
+  Future<void> dispose() => _changes.close();
 }
