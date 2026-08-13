@@ -36,7 +36,7 @@ class AdminAuthState {
 final authServiceProvider = Provider<AuthService>((ref) {
   final config = ref.watch(appConfigProvider);
   final service = config.repositoryMode == RepositoryMode.mock
-      ? MockAuthService()
+      ? MockAuthService(autoLogin: config.mockAutoLogin)
       : SupabaseAuthService(ref.watch(supabaseClientProvider));
   ref.onDispose(service.dispose);
   return service;

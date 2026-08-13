@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wisbin/app.dart';
+import 'package:wisbin/config/app_config.dart';
 import 'package:wisbin/l10n/app_localizations.dart';
 import 'package:wisbin/screens/main_shell.dart';
 import 'package:wisbin/state/preferences.dart';
@@ -16,7 +17,15 @@ Future<SharedPreferences> mockPreferences([
 }
 
 Widget testApp(SharedPreferences preferences) => ProviderScope(
-  overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+  overrides: [
+    sharedPreferencesProvider.overrideWithValue(preferences),
+    appConfigProvider.overrideWithValue(
+      const AppConfig(
+        repositoryMode: RepositoryMode.mock,
+        mockAutoLogin: false,
+      ),
+    ),
+  ],
   child: const WisbinApp(),
 );
 

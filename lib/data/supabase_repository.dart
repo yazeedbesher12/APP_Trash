@@ -31,7 +31,7 @@ class SupabaseWisbinRepository implements WisbinRepository {
         .select()
         .eq('device_id', deviceId)
         .eq('is_active', true)
-        .order('bin_number');
+        .order('bin_number', ascending: true);
     final bins = rows.map(_bin).toList(growable: false);
     for (var index = 0; index < bins.length; index += 1) {
       if (bins[index].number != index + 1) {

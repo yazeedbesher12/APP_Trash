@@ -6,6 +6,13 @@ export interface AuthenticatedDevice {
   deviceCode: string;
 }
 
+export interface DeviceAuthSecrets {
+  deviceCode: string;
+  tokenHash: string;
+}
+
+export const wisbinDeviceCode = "WISBIN_DEV_001";
+
 export function asAdminClient(client: unknown): SupabaseClient {
   return client as SupabaseClient;
 }
@@ -33,16 +40,34 @@ export function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
-export async function authenticateDevice(
+export function readDeviceAuthSecrets(
+  readEnvironment: (name: string) => string | undefined = Deno.env.get,
+): DeviceAuthSecrets {
+  const deviceCode = readEnvironment("WISBIN_DEVICE_CODE")?.trim() ?? "";
+  const tokenHash = readEnvironment("WISBIN_DEVICE_TOKEN_HASH")?.trim()
+    .toLowerCase() ?? "";
+  if (
+    deviceCode !== wisbinDeviceCode ||
+    !/^[0-9a-f]{64}$/.test(tokenHash)
+  ) {
+    throw new ApiError(
+      503,
+      "device_auth_unavailable",
+      "Device authentication is unavailable",
+    );
+  }
+  return { deviceCode, tokenHash };
+}
+
+export async function validateDeviceCredentialHeaders(
   request: Request,
-  admin: SupabaseClient,
-  endpoint: string,
-): Promise<AuthenticatedDevice> {
+  secrets: DeviceAuthSecrets,
+): Promise<string> {
   const deviceCode = request.headers.get("x-device-code")?.trim() ?? "";
   const token = request.headers.get("x-device-token") ?? "";
   if (
-    !/^[A-Z0-9][A-Z0-9_-]{2,63}$/.test(deviceCode) || token.length < 32 ||
-    token.length > 512
+    deviceCode !== wisbinDeviceCode || deviceCode !== secrets.deviceCode ||
+    token.length < 32 || token.length > 512
   ) {
     throw new ApiError(
       401,
@@ -50,6 +75,24 @@ export async function authenticateDevice(
       "Device authentication failed",
     );
   }
+  const presentedHash = await sha256Hex(token);
+  if (!constantTimeEqual(presentedHash, secrets.tokenHash)) {
+    throw new ApiError(
+      401,
+      "invalid_device_credentials",
+      "Device authentication failed",
+    );
+  }
+  return deviceCode;
+}
+
+export async function authenticateDevice(
+  request: Request,
+  admin: SupabaseClient,
+  endpoint: string,
+): Promise<AuthenticatedDevice> {
+  const secrets = readDeviceAuthSecrets();
+  const deviceCode = await validateDeviceCredentialHeaders(request, secrets);
 
   const { data: device, error: deviceError } = await withTimeout(
     admin.from("devices").select("id, device_code").eq(
@@ -58,24 +101,6 @@ export async function authenticateDevice(
     ).eq("is_active", true).maybeSingle(),
   );
   if (deviceError || !device) {
-    throw new ApiError(
-      401,
-      "invalid_device_credentials",
-      "Device authentication failed",
-    );
-  }
-
-  const { data: credential, error: credentialError } = await withTimeout(
-    admin.from("device_credentials").select("token_sha256").eq(
-      "device_id",
-      device.id,
-    ).eq("is_active", true).is("revoked_at", null).maybeSingle(),
-  );
-  const presentedHash = await sha256Hex(token);
-  if (
-    credentialError || !credential ||
-    !constantTimeEqual(presentedHash, credential.token_sha256)
-  ) {
     throw new ApiError(
       401,
       "invalid_device_credentials",

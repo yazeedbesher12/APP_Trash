@@ -49,11 +49,7 @@ class FakeAuthService implements AuthService {
     }
     sessionUserId = 'session-user';
     if (authorizeOnSignIn) {
-      identity ??= AdminIdentity(
-        id: 'session-user',
-        email: email,
-        fullName: 'Admin',
-      );
+      identity ??= AdminIdentity(id: 'session-user', email: email);
     }
   }
 
@@ -167,6 +163,18 @@ void main() {
     expect(config.validate(), isNotNull);
   });
 
+  test(
+    'mock authentication can start with an authorized administrator',
+    () async {
+      final service = MockAuthService(autoLogin: true);
+
+      expect(service.currentUserId, 'mock-admin');
+      expect(await service.loadActiveAdministrator(), isNotNull);
+
+      await service.dispose();
+    },
+  );
+
   test('email/password authentication reports invalid credentials', () async {
     final service = FakeAuthService(rejectCredentials: true);
     final controller = AdminAuthController(service);
@@ -201,11 +209,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final service = FakeAuthService(
-      identity: const AdminIdentity(
-        id: 'admin',
-        email: 'admin@example.com',
-        fullName: 'Admin',
-      ),
+      identity: const AdminIdentity(id: 'admin', email: 'admin@example.com'),
     );
     await tester.pumpWidget(
       ProviderScope(

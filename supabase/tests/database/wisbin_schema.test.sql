@@ -1,5 +1,40 @@
 begin;
-select plan(12);
+select plan(15);
+
+select is(
+  (
+    select string_agg(column_name, ',' order by ordinal_position)
+    from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles'
+  ),
+  'id,created_at,updated_at,is_active',
+  'profiles contains only the single-administrator authorization fields'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'profiles'
+      and indexname = 'profiles_single_active_administrator_idx'
+      and indexdef like '%WHERE is_active%'
+  ),
+  1,
+  'at most one active administrator profile is enforced'
+);
+
+select ok(
+  (
+    select pg_get_functiondef(p.oid) like '%p.is_active%'
+      and pg_get_functiondef(p.oid) not like '%account_status%'
+      and pg_get_functiondef(p.oid) not like '%p.role%'
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' and p.proname = 'is_active_administrator'
+  ),
+  'administrator authorization uses only the active matching profile'
+);
 
 insert into public.devices (id, device_code, display_name)
 values ('90000000-0000-4000-8000-000000000001', 'TEST_DEVICE_001', 'Test device');

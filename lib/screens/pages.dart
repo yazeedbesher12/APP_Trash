@@ -931,7 +931,7 @@ class SettingsPage extends ConsumerWidget {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text(administrator?.fullName ?? l10n.administrator),
+              title: Text(administrator?.email ?? l10n.administrator),
               subtitle: Text(
                 administrator?.email ?? '',
                 textDirection: TextDirection.ltr,

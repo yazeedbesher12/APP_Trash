@@ -3,14 +3,9 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AdminIdentity {
-  const AdminIdentity({
-    required this.id,
-    required this.email,
-    required this.fullName,
-  });
+  const AdminIdentity({required this.id, required this.email});
   final String id;
   final String email;
-  final String fullName;
 }
 
 abstract interface class AuthService {
@@ -23,6 +18,11 @@ abstract interface class AuthService {
 }
 
 class MockAuthService implements AuthService {
+  MockAuthService({bool autoLogin = false})
+    : _identity = autoLogin
+          ? const AdminIdentity(id: 'mock-admin', email: 'admin@wisbin.local')
+          : null;
+
   final _changes = StreamController<void>.broadcast();
   AdminIdentity? _identity;
 
@@ -36,11 +36,7 @@ class MockAuthService implements AuthService {
     if (!email.contains('@') || password.isEmpty) {
       throw const AuthException('Invalid login credentials');
     }
-    _identity = AdminIdentity(
-      id: 'mock-admin',
-      email: email,
-      fullName: 'WISBIN Administrator',
-    );
+    _identity = AdminIdentity(id: 'mock-admin', email: email);
     _changes.add(null);
   }
 
@@ -85,17 +81,12 @@ class SupabaseAuthService implements AuthService {
     if (user == null) return null;
     final row = await _client
         .from('profiles')
-        .select('id, full_name, role, account_status')
+        .select('id, is_active')
         .eq('id', user.id)
-        .eq('role', 'administrator')
-        .eq('account_status', 'active')
+        .eq('is_active', true)
         .maybeSingle();
     if (row == null) return null;
-    return AdminIdentity(
-      id: row['id'] as String,
-      email: user.email ?? '',
-      fullName: row['full_name'] as String,
-    );
+    return AdminIdentity(id: row['id'] as String, email: user.email ?? '');
   }
 
   @override

@@ -17,7 +17,8 @@ Glass is never a standalone category. Flutter centralizes this rule in `WasteTyp
 
 Configuration uses compile-time `--dart-define` values. Real keys are not read from tracked files.
 
-Mock mode, with local development authentication and deterministic data:
+Mock mode opens the dashboard directly with deterministic local data. Set
+`MOCK_AUTO_LOGIN=false` when testing the login screen:
 
 ```powershell
 flutter run -d edge --dart-define=REPOSITORY_MODE=mock
@@ -33,6 +34,9 @@ flutter run -d edge `
 ```
 
 Only a publishable key belongs in Flutter. Supabase mode shows a localized configuration error if either required value is missing or malformed.
+Supabase mode always requires an active administrator session. After the first
+successful login, `supabase_flutter` persists and restores that session so later
+launches open the dashboard directly until logout or session expiry.
 
 ## Supabase CLI workflow
 

@@ -7,6 +7,7 @@ class AppConfig {
     required this.repositoryMode,
     this.supabaseUrl = '',
     this.supabasePublishableKey = '',
+    this.mockAutoLogin = false,
   });
 
   const AppConfig.fromEnvironment()
@@ -21,11 +22,16 @@ class AppConfig {
       supabaseUrl = const String.fromEnvironment('SUPABASE_URL'),
       supabasePublishableKey = const String.fromEnvironment(
         'SUPABASE_PUBLISHABLE_KEY',
+      ),
+      mockAutoLogin = const bool.fromEnvironment(
+        'MOCK_AUTO_LOGIN',
+        defaultValue: true,
       );
 
   final RepositoryMode repositoryMode;
   final String supabaseUrl;
   final String supabasePublishableKey;
+  final bool mockAutoLogin;
 
   String? validate() {
     if (repositoryMode == RepositoryMode.mock) return null;
