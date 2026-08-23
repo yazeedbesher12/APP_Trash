@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +12,9 @@ import 'package:wisbin/data/mock_repository.dart';
 import 'package:wisbin/data/supabase_repository.dart';
 import 'package:wisbin/data/wisbin_repository.dart';
 import 'package:wisbin/domain/waste.dart';
+import 'package:wisbin/l10n/app_localizations.dart';
 import 'package:wisbin/screens/main_shell.dart';
+import 'package:wisbin/screens/pages.dart';
 import 'package:wisbin/state/authentication.dart';
 import 'package:wisbin/state/preferences.dart';
 import 'package:wisbin/state/supabase_client.dart';
@@ -139,6 +142,26 @@ class FakeWisbinRepository implements WisbinRepository {
   Future<List<WisbinAlert>> loadAlerts(String deviceId) async {
     _check();
     return alerts;
+  }
+
+  @override
+  Future<void> markBinEmptied(BinStatus bin) async {
+    bins = [
+      for (final item in bins)
+        if (item.id == bin.id)
+          BinStatus(
+            id: item.id,
+            deviceId: item.deviceId,
+            type: item.type,
+            fillPercent: 0,
+            alertThresholdPercent: item.alertThresholdPercent,
+            lastEmptiedAt: DateTime.now(),
+            lastReadingAt: DateTime.now(),
+            isActive: item.isActive,
+          )
+        else
+          item,
+    ];
   }
 
   @override
@@ -315,7 +338,54 @@ void main() {
     final repository = MockWisbinRepository();
     await repository.acknowledgeAlert('mock-alert-1');
     final alerts = await repository.loadAlerts('mock-device');
-    expect(alerts.first.acknowledgedAt, isNotNull);
+    expect(alerts.where((alert) => alert.id == 'mock-alert-1'), isEmpty);
+    await repository.dispose();
+  });
+
+  test(
+    'marking a mock bin empty resets its level and resolves its alert',
+    () async {
+      final repository = MockWisbinRepository();
+      final bin = (await repository.loadBins('mock-device')).last;
+
+      await repository.markBinEmptied(bin);
+
+      final updated = (await repository.loadBins('mock-device')).last;
+      final readings = await repository.loadRecentBinReadings([bin.id]);
+      final alerts = await repository.loadAlerts('mock-device');
+      expect(updated.fillPercent, 0);
+      expect(updated.lastEmptiedAt, isNotNull);
+      expect(readings.first.fillPercent, 0);
+      expect(alerts.where((alert) => alert.binId == bin.id), isEmpty);
+      await repository.dispose();
+    },
+  );
+
+  testWidgets('a bin can be confirmed as physically emptied from the UI', (
+    tester,
+  ) async {
+    final repository = MockWisbinRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [wisbinRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: BinsPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Bin 4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as emptied'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as emptied').last);
+    await tester.pumpAndSettle();
+
+    expect((await repository.loadBins('mock-device')).last.fillPercent, 0);
+    expect(find.text('Fill level: 0%'), findsWidgets);
     await repository.dispose();
   });
 

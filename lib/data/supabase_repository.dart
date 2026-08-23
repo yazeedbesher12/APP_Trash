@@ -78,8 +78,32 @@ class SupabaseWisbinRepository implements WisbinRepository {
         .from('alerts')
         .select()
         .eq('device_id', deviceId)
+        .eq('status', 'active')
+        .isFilter('acknowledged_at', null)
         .order('created_at', ascending: false);
     return rows.map(_alert).toList(growable: false);
+  }
+
+  @override
+  Future<void> markBinEmptied(BinStatus bin) async {
+    final session = _client.auth.currentSession;
+    if (session == null) {
+      throw StateError('An authenticated administrator is required');
+    }
+    final idempotencyKey =
+        'empty-${bin.id}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+    final response = await _client.functions.invoke(
+      'mark-bin-emptied',
+      headers: {'Authorization': 'Bearer ${session.accessToken}'},
+      body: {
+        'device_id': bin.deviceId,
+        'bin_id': bin.id,
+        'idempotency_key': idempotencyKey,
+      },
+    );
+    if (response.status < 200 || response.status >= 300) {
+      throw StateError('The bin could not be marked as emptied');
+    }
   }
 
   @override

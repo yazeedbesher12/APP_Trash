@@ -9,3 +9,16 @@ extension WasteTypeLocalization on WasteType {
     WasteType.other => l10n.other,
   };
 }
+
+extension RelativeTimeLocalization on AppLocalizations {
+  String relativeTimeFromMinutes(int totalMinutes) {
+    final minutes = totalMinutes.clamp(0, 999999999);
+    if (minutes < 60) return minutesAgo(minutes);
+    if (minutes < 24 * 60) return hoursAgo(minutes ~/ 60);
+    if (minutes < 30 * 24 * 60) return daysAgo(minutes ~/ (24 * 60));
+    if (minutes < 365 * 24 * 60) {
+      return monthsAgo(minutes ~/ (30 * 24 * 60));
+    }
+    return yearsAgo(minutes ~/ (365 * 24 * 60));
+  }
+}

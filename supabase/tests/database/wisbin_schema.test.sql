@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(28);
 
 select is(
   (
@@ -49,6 +49,142 @@ select is(
   (select string_agg(waste_type, ',' order by bin_number) from public.bins where device_id = '90000000-0000-4000-8000-000000000001'),
   'metal,plastic,paper,other',
   'canonical category order is enforced'
+);
+
+select is(
+  (select min(alert_threshold_percent)::integer from public.bins where device_id = '90000000-0000-4000-8000-000000000001'),
+  90,
+  'new bins use the 90 percent mobile alert threshold'
+);
+
+update public.bins
+set current_fill_percent = 91
+where device_id = '90000000-0000-4000-8000-000000000001'
+  and bin_number = 1;
+
+select is(
+  (select (details ->> 'fill_percent')::integer from public.alerts where device_id = '90000000-0000-4000-8000-000000000001' and bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 1) and alert_type = 'high_fill' and status = 'active'),
+  91,
+  'a bin above 90 receives a current active high-fill alert'
+);
+
+update public.bins
+set current_fill_percent = 95
+where device_id = '90000000-0000-4000-8000-000000000001'
+  and bin_number = 2;
+
+select is(
+  (select count(*)::integer from public.alerts where device_id = '90000000-0000-4000-8000-000000000001' and alert_type = 'high_fill' and status = 'active'),
+  2,
+  'multiple bins above 90 each keep an active mobile alert'
+);
+
+select is(
+  (select count(*)::integer from public.alert_push_outbox),
+  2,
+  'each newly active alert queues one push delivery'
+);
+
+update public.bins
+set current_fill_percent = 90
+where device_id = '90000000-0000-4000-8000-000000000001'
+  and bin_number = 1;
+
+select is(
+  (select count(*)::integer from public.alerts where device_id = '90000000-0000-4000-8000-000000000001' and alert_type = 'high_fill' and status = 'active'),
+  1,
+  'an alert resolves when its bin returns to 90 percent'
+);
+
+update public.bins
+set current_fill_percent = 96
+where device_id = '90000000-0000-4000-8000-000000000001'
+  and bin_number = 2;
+
+select is(
+  (select count(*)::integer from public.alerts where device_id = '90000000-0000-4000-8000-000000000001' and bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2) and alert_type = 'high_fill'),
+  1,
+  'updating a high bin refreshes its alert without creating a duplicate'
+);
+
+select is(
+  (select count(*)::integer from public.alert_push_outbox),
+  2,
+  'refreshing an already-active alert does not queue duplicate push delivery'
+);
+
+select lives_ok(
+  $$select * from public.mark_bin_emptied(
+    '90000000-0000-4000-8000-000000000001',
+    (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2),
+    'test-empty-bin-idempotency-001'
+  )$$,
+  'the trusted empty-bin operation succeeds for an active bin'
+);
+
+select ok(
+  (select current_fill_percent = 0 and last_emptied_at is not null
+   from public.bins
+   where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2),
+  'emptying a bin resets its level and records when it was emptied'
+);
+
+select is(
+  (select count(*)::integer
+   from public.bin_readings
+   where bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2)
+     and idempotency_key = 'test-empty-bin-idempotency-001'
+     and fill_percent = 0),
+  1,
+  'emptying a bin creates one zero-percent reading'
+);
+
+select is(
+  (select count(*)::integer
+   from public.alerts
+   where device_id = '90000000-0000-4000-8000-000000000001'
+     and bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2)
+     and alert_type = 'high_fill'
+     and status = 'active'),
+  0,
+  'emptying a bin resolves its active high-fill alert'
+);
+
+do $$
+begin
+  perform * from public.mark_bin_emptied(
+    '90000000-0000-4000-8000-000000000001',
+    (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2),
+    'test-empty-bin-idempotency-001'
+  );
+end;
+$$;
+
+select is(
+  (select count(*)::integer
+   from public.bin_readings
+   where bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2)
+     and idempotency_key = 'test-empty-bin-idempotency-001'),
+  1,
+  'repeating an empty-bin request does not duplicate its reading'
+);
+
+update public.bins
+set current_fill_percent = 91
+where device_id = '90000000-0000-4000-8000-000000000001'
+  and bin_number = 2;
+
+select is(
+  (select count(*)::integer
+   from public.alert_push_outbox
+   where alert_id = (
+     select id from public.alerts
+     where device_id = '90000000-0000-4000-8000-000000000001'
+       and bin_id = (select id from public.bins where device_id = '90000000-0000-4000-8000-000000000001' and bin_number = 2)
+       and alert_type = 'high_fill'
+   )),
+  2,
+  'reactivating a resolved alert queues a new push delivery'
 );
 
 select throws_ok(
@@ -180,11 +316,12 @@ select is(
     where n.nspname = 'public'
       and c.relname in (
         'profiles', 'devices', 'bins', 'waste_events', 'bin_readings',
-        'alerts', 'device_commands', 'device_credentials', 'device_api_requests'
+        'alerts', 'device_commands', 'device_credentials', 'device_api_requests',
+        'alert_push_outbox'
       )
       and c.relrowsecurity
   ),
-  9,
+  10,
   'RLS is enabled on every application and device-security table'
 );
 

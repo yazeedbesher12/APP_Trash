@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "951509039903",
+    "project_id": "wisbin-notifications",
+    "storage_bucket": "wisbin-notifications.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:951509039903:android:30cf04a5e72a1a25854e2a",
+        "android_client_info": {
+          "package_name": "com.wisbin.wisbin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCH0RA49uDMHqpTQF7PMlRSDZeUBLUt450"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

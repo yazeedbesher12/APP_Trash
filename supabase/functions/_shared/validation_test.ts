@@ -1,10 +1,11 @@
-import {
-  assertEquals,
-  assertRejects,
-  assertThrows,
-} from "jsr:@std/assert@1";
+import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import { ApiError } from "./http.ts";
-import { canonicalBins, exactKeys, requiredWasteType } from "./validation.ts";
+import {
+  canonicalBins,
+  exactKeys,
+  requiredUuid,
+  requiredWasteType,
+} from "./validation.ts";
 import {
   constantTimeEqual,
   readDeviceAuthSecrets,
@@ -24,6 +25,17 @@ Deno.test("glass is rejected as a waste category", () => {
 Deno.test("unexpected payload fields are rejected", () => {
   assertThrows(
     () => exactKeys({ state: "online", secret: "no" }, ["state"]),
+    ApiError,
+  );
+});
+
+Deno.test("administrator bin requests require valid UUIDs", () => {
+  assertEquals(
+    requiredUuid({ bin_id: "90000000-0000-4000-8000-000000000001" }, "bin_id"),
+    "90000000-0000-4000-8000-000000000001",
+  );
+  assertThrows(
+    () => requiredUuid({ bin_id: "not-a-uuid" }, "bin_id"),
     ApiError,
   );
 });

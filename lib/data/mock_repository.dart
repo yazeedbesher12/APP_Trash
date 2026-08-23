@@ -5,6 +5,8 @@ import 'wisbin_repository.dart';
 
 class MockWisbinRepository implements WisbinRepository {
   final _changes = StreamController<void>.broadcast();
+  final List<BinStatus> _bins = [...bins];
+  final List<BinReading> _readings = [...readings];
   final List<WisbinAlert> _alerts = [...sampleAlerts];
   final Map<String, DeviceCommand> _commands = {};
 
@@ -148,7 +150,8 @@ class MockWisbinRepository implements WisbinRepository {
   @override
   Future<WisbinDevice?> loadDevice() async => device;
   @override
-  Future<List<BinStatus>> loadBins(String deviceId) async => bins;
+  Future<List<BinStatus>> loadBins(String deviceId) async =>
+      List.unmodifiable(_bins);
   @override
   Future<List<WasteEvent>> loadRecentWasteEvents(
     String deviceId, {
@@ -158,13 +161,69 @@ class MockWisbinRepository implements WisbinRepository {
   Future<List<BinReading>> loadRecentBinReadings(
     List<String> binIds, {
     int limit = 100,
-  }) async => readings
+  }) async => _readings
       .where((item) => binIds.contains(item.binId))
       .take(limit)
       .toList();
   @override
   Future<List<WisbinAlert>> loadAlerts(String deviceId) async =>
-      List.unmodifiable(_alerts);
+      List.unmodifiable(
+        _alerts.where(
+          (alert) =>
+              alert.status == AlertStatus.active &&
+              alert.acknowledgedAt == null,
+        ),
+      );
+
+  @override
+  Future<void> markBinEmptied(BinStatus bin) async {
+    final index = _bins.indexWhere(
+      (item) => item.id == bin.id && item.deviceId == bin.deviceId,
+    );
+    if (index < 0) throw StateError('Bin not found');
+    final emptiedAt = DateTime.now();
+    final current = _bins[index];
+    _bins[index] = BinStatus(
+      id: current.id,
+      deviceId: current.deviceId,
+      type: current.type,
+      fillPercent: 0,
+      alertThresholdPercent: current.alertThresholdPercent,
+      lastEmptiedAt: emptiedAt,
+      lastReadingAt: emptiedAt,
+      isActive: current.isActive,
+    );
+    _readings.insert(
+      0,
+      BinReading(
+        id: 'empty-reading-${emptiedAt.microsecondsSinceEpoch}',
+        binId: current.id,
+        fillPercent: 0,
+        sensorStatus: 'ok',
+        readingAt: emptiedAt,
+      ),
+    );
+    for (var alertIndex = 0; alertIndex < _alerts.length; alertIndex += 1) {
+      final alert = _alerts[alertIndex];
+      if (alert.binId == current.id &&
+          alert.alertType == 'high_fill' &&
+          alert.status == AlertStatus.active) {
+        _alerts[alertIndex] = WisbinAlert(
+          id: alert.id,
+          deviceId: alert.deviceId,
+          binId: alert.binId,
+          alertType: alert.alertType,
+          severity: alert.severity,
+          messageKey: alert.messageKey,
+          details: {...alert.details, 'fill_percent': 0},
+          status: AlertStatus.resolved,
+          createdAt: alert.createdAt,
+          acknowledgedAt: alert.acknowledgedAt,
+        );
+      }
+    }
+    _changes.add(null);
+  }
 
   @override
   Future<void> acknowledgeAlert(String alertId) async {

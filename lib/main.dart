@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config/app_config.dart';
+import 'services/notification_service.dart';
 import 'state/preferences.dart';
 
 Future<void> main() async {
@@ -23,12 +24,21 @@ Future<void> main() async {
     }
   }
   final preferences = await SharedPreferences.getInstance();
+  final notificationTapCoordinator = NotificationTapCoordinator();
+  final notificationService = NotificationService.production(
+    notificationTapCoordinator,
+    isEnabled: () => preferences.getBool(notificationsPreferenceKey) ?? true,
+  );
   runApp(
     ProviderScope(
       overrides: [
         appConfigProvider.overrideWithValue(config),
         startupConfigurationErrorProvider.overrideWithValue(configurationError),
         sharedPreferencesProvider.overrideWithValue(preferences),
+        notificationServiceProvider.overrideWithValue(notificationService),
+        notificationTapCoordinatorProvider.overrideWithValue(
+          notificationTapCoordinator,
+        ),
       ],
       child: const WisbinApp(),
     ),

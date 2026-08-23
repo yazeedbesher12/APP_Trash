@@ -478,3 +478,15 @@ entrypoint = "./functions/report-command-result/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/report-command-result/*.html" ]
+
+[functions.mark-bin-emptied]
+enabled = true
+verify_jwt = true
+import_map = "./functions/mark-bin-emptied/deno.json"
+entrypoint = "./functions/mark-bin-emptied/index.ts"
+
+[functions.send-alert-notification]
+enabled = true
+verify_jwt = false
+import_map = "./functions/send-alert-notification/deno.json"
+entrypoint = "./functions/send-alert-notification/index.ts"

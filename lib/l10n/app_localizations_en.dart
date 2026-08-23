@@ -105,6 +105,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markAsEmptied => 'Mark as emptied';
 
   @override
+  String emptyBinQuestion(int number) {
+    return 'Mark Bin $number as empty?';
+  }
+
+  @override
+  String get emptyBinDescription =>
+      'Use this only after physically emptying the bin. Its fill level will be reset to 0%.';
+
+  @override
   String get emergencyStop => 'Emergency stop';
 
   @override
@@ -163,6 +172,50 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count minutes ago',
       one: '1 minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String daysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String monthsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months ago',
+      one: '1 month ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String yearsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count years ago',
+      one: '1 year ago',
     );
     return '$_temp0';
   }

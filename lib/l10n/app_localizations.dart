@@ -290,6 +290,18 @@ abstract class AppLocalizations {
   /// **'Mark as emptied'**
   String get markAsEmptied;
 
+  /// No description provided for @emptyBinQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Bin {number} as empty?'**
+  String emptyBinQuestion(int number);
+
+  /// No description provided for @emptyBinDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this only after physically emptying the bin. Its fill level will be reset to 0%.'**
+  String get emptyBinDescription;
+
   /// No description provided for @emergencyStop.
   ///
   /// In en, this message translates to:
@@ -385,6 +397,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
   String minutesAgo(int count);
+
+  /// No description provided for @hoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String hoursAgo(int count);
+
+  /// No description provided for @daysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String daysAgo(int count);
+
+  /// No description provided for @monthsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month ago} other{{count} months ago}}'**
+  String monthsAgo(int count);
+
+  /// No description provided for @yearsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 year ago} other{{count} years ago}}'**
+  String yearsAgo(int count);
 
   /// No description provided for @all.
   ///

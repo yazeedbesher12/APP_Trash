@@ -32,6 +32,13 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+.codex-tmp/
+.flutter-run-temp/
+.gradle-user-home/
+.firebase-build-temp/
+.flutter-build-temp/
+.flutter-test-temp/
+firebase/functions/node_modules/
 
 # Local environment and secrets. Placeholder examples remain tracked.
 .env

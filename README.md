@@ -84,11 +84,27 @@ There is no public registration UI. In the Supabase Dashboard:
 4. In SQL Editor, while signed in as a trusted project owner, insert the profile:
 
 ```sql
-insert into public.profiles (id, full_name, role, account_status)
-values ('AUTH_USER_UUID', 'Administrator name', 'administrator', 'active');
+insert into public.profiles (id, is_active)
+values ('AUTH_USER_UUID', true);
 ```
 
-An Auth session without this active administrator profile is immediately signed out by Flutter, and RLS returns no application data.
+An Auth session without this active administrator profile is immediately signed out by Flutter, and RLS returns no application data. Do not create credentials or passwords in SQL.
+
+## Marking a physical bin as emptied
+
+In the mobile app, open **Bins**, tap the bin that was physically emptied, choose **Mark as emptied**, and confirm. The authenticated administrator Edge Function atomically sets the level to `0%`, updates `last_emptied_at`, creates one idempotent zero-percent reading, and resolves that bin's active high-fill alert. Flutter never receives direct telemetry-write privileges.
+
+## Android alert notifications
+
+The installed Android app subscribes to the Firebase topic `wisbin_admin_alerts`. Supabase queues a push whenever an alert becomes active and unacknowledged, then `pg_net` invokes the protected `send-alert-notification` Edge Function. The function authenticates the database webhook with a server-only shared secret and sends a high-priority bilingual FCM HTTP v1 message. Neither Firebase private keys nor webhook secrets are stored in Flutter.
+
+Provision this backend from the repository root:
+
+```powershell
+.\scripts\provision-firebase-notifications.ps1
+```
+
+Download the service-account JSON from Firebase Console only when prompted, provide its local path, and delete or archive it in secure credential storage afterward. Never paste it into chat or commit it. This is a backend-only deployment; an Android APK already containing Firebase Messaging does not need rebuilding. The app must have been opened once, have notification permission, and have network access before the topic can receive messages.
 
 ## Raspberry Pi device credential bootstrap
 

@@ -1,0 +1,50 @@
+name: Build WISBIN Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: windows-latest
+    env:
+      REPOSITORY_MODE: supabase
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.4
+          channel: stable
+
+      - name: Verify configuration
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_URL)) {
+            throw 'SUPABASE_URL repository secret is required.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_PUBLISHABLE_KEY)) {
+            throw 'SUPABASE_PUBLISHABLE_KEY repository secret is required.'
+          }
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build installable testing APK
+        shell: pwsh
+        run: >
+          flutter build apk --release
+          --dart-define=REPOSITORY_MODE=$env:REPOSITORY_MODE
+          --dart-define=SUPABASE_URL=$env:SUPABASE_URL
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WISBIN-Admin-testing-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

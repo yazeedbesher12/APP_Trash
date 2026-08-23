@@ -1,0 +1,23 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "buildConfigurations": {
+          ".": {
+            "projectId": "wisbin-notifications",
+            "appId": "1:951509039903:android:30cf04a5e72a1a25854e2a",
+            "fileOutput": "android/app/google-services.json"
+          }
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "wisbin-notifications",
+          "configurations": {
+            "android": "1:951509039903:android:30cf04a5e72a1a25854e2a"
+          }
+        }
+      }
+    }
+  }
+}

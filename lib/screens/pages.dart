@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/waste.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../services/notification_service.dart';
 import '../state/authentication.dart';
 import '../state/preferences.dart';
 import '../state/wisbin_data.dart';
@@ -334,53 +335,112 @@ class BinsPage extends ConsumerWidget {
   );
 }
 
-class _BinCard extends StatelessWidget {
+class _BinCard extends ConsumerWidget {
   const _BinCard({required this.bin});
   final BinStatus bin;
 
+  Future<void> _showDetails(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    Color color,
+  ) async {
+    var isSubmitting = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(
+            '${l10n.binNumber(bin.number)} · ${bin.type.label(l10n)}',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${l10n.fillLevel}: ${bin.fillPercent}%'),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                value: bin.fillPercent / 100,
+                minHeight: 12,
+                color: color,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSubmitting
+                  ? null
+                  : () => Navigator.pop(dialogContext),
+              child: Text(l10n.close),
+            ),
+            FilledButton(
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      final confirmed = await showDialog<bool>(
+                        context: dialogContext,
+                        builder: (confirmationContext) => AlertDialog(
+                          title: Text(l10n.emptyBinQuestion(bin.number)),
+                          content: Text(l10n.emptyBinDescription),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(confirmationContext, false),
+                              child: Text(l10n.cancel),
+                            ),
+                            FilledButton(
+                              onPressed: () =>
+                                  Navigator.pop(confirmationContext, true),
+                              child: Text(l10n.markAsEmptied),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !dialogContext.mounted) return;
+                      setDialogState(() => isSubmitting = true);
+                      try {
+                        await ref
+                            .read(wisbinDataProvider.notifier)
+                            .markBinEmptied(bin);
+                        if (!dialogContext.mounted) return;
+                        Navigator.pop(dialogContext);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.emptyBinSuccess)),
+                          );
+                        }
+                      } catch (_) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() => isSubmitting = false);
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.errorMessage)),
+                          );
+                        }
+                      }
+                    },
+              child: isSubmitting
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l10n.markAsEmptied),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final color = wasteColor(bin.type);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
-              '${l10n.binNumber(bin.number)} · ${bin.type.label(l10n)}',
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('${l10n.fillLevel}: ${bin.fillPercent}%'),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: bin.fillPercent / 100,
-                  minHeight: 12,
-                  color: color,
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l10n.close),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(l10n.emptyBinSuccess)));
-                },
-                child: Text(l10n.markAsEmptied),
-              ),
-            ],
-          ),
-        ),
+        onTap: () => _showDetails(context, ref, l10n, color),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Row(
@@ -509,7 +569,7 @@ class _EventTile extends StatelessWidget {
           '${l10n.routedTo(bin)} · ${l10n.confidence(event.confidencePercent)}',
         ),
         trailing: Text(
-          l10n.minutesAgo(event.minutesAgo),
+          l10n.relativeTimeFromMinutes(event.minutesAgo),
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
@@ -901,7 +961,14 @@ class SettingsPage extends ConsumerWidget {
               title: Text(l10n.pushNotifications),
               subtitle: Text(l10n.pushNotificationsSubtitle),
               value: notifications,
-              onChanged: ref.read(notificationProvider.notifier).setValue,
+              onChanged: (value) async {
+                await ref.read(notificationProvider.notifier).setValue(value);
+                if (value) {
+                  await ref
+                      .read(notificationServiceProvider)
+                      ?.requestPermission();
+                }
+              },
             ),
           ),
           const SizedBox(height: 14),

@@ -133,6 +133,11 @@ class WisbinDataController extends StateNotifier<WisbinDataState> {
     await refresh(silent: true);
   }
 
+  Future<void> markBinEmptied(BinStatus bin) async {
+    await _repository.markBinEmptied(bin);
+    await refresh(silent: true);
+  }
+
   Future<DeviceCommand> createCommand(DeviceCommandRequest request) =>
       _repository.createCommand(request);
 

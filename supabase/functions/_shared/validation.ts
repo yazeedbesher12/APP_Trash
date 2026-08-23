@@ -141,6 +141,20 @@ export function requiredIdempotencyKey(
   return value;
 }
 
+export function requiredUuid(
+  payload: Record<string, unknown>,
+  key: string,
+): string {
+  const value = requiredString(payload, key, 36, 36);
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(value)
+  ) {
+    throw new ApiError(400, "invalid_payload", `${key} is invalid`);
+  }
+  return value;
+}
+
 export function requiredWasteType(payload: Record<string, unknown>): WasteType {
   return requiredEnum(
     payload,

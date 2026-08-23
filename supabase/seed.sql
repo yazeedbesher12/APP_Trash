@@ -14,7 +14,7 @@ insert into public.devices (
 
 update public.bins
 set current_fill_percent = case bin_number
-  when 1 then 42 when 2 then 76 when 3 then 58 when 4 then 84 end,
+  when 1 then 42 when 2 then 76 when 3 then 58 when 4 then 96 end,
   last_reading_at = now() - interval '2 minutes'
 where device_id = '10000000-0000-4000-8000-000000000001';
 
@@ -54,8 +54,12 @@ insert into public.alerts (
 )
 select
   '30000000-0000-4000-8000-000000000001', d.id, b.id,
-  'high_fill', 'warning', 'alerts.high_fill',
-  jsonb_build_object('fill_percent', 84, 'bin_number', 4),
+  'high_fill', 'critical', 'alerts.high_fill',
+  jsonb_build_object(
+    'fill_percent', 96,
+    'bin_number', 4,
+    'threshold_percent', 90
+  ),
   'active', 'seed-alert-high-fill-001', null
 from public.devices d
 join public.bins b on b.device_id = d.id and b.bin_number = 4

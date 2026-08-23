@@ -12,6 +12,7 @@ abstract interface class WisbinRepository {
     int limit = 100,
   });
   Future<List<WisbinAlert>> loadAlerts(String deviceId);
+  Future<void> markBinEmptied(BinStatus bin);
   Future<void> acknowledgeAlert(String alertId);
   Future<DeviceCommand> createCommand(DeviceCommandRequest request);
   Future<DeviceCommand?> loadCommand(String commandId);

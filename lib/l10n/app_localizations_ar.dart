@@ -78,7 +78,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get wasteDistribution => 'توزيع النفايات';
 
   @override
-  String get stationOverview => 'نظرة عامة على المحطة';
+  String get stationOverview => 'نظرة عامة';
 
   @override
   String get recentActivity => 'أحدث الأنشطة';
@@ -103,6 +103,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get markAsEmptied => 'تحديد السلة كفارغة';
+
+  @override
+  String emptyBinQuestion(int number) {
+    return 'هل تريد تحديد السلة $number كفارغة؟';
+  }
+
+  @override
+  String get emptyBinDescription =>
+      'استخدم هذا الخيار فقط بعد تفريغ السلة فعلياً. ستُعاد نسبة امتلائها إلى 0%.';
 
   @override
   String get emergencyStop => 'إيقاف طارئ';
@@ -164,6 +173,58 @@ class AppLocalizationsAr extends AppLocalizations {
       few: '$count دقائق',
       two: 'دقيقتين',
       one: 'دقيقة واحدة',
+    );
+    return 'قبل $_temp0';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتين',
+      one: 'ساعة واحدة',
+    );
+    return 'قبل $_temp0';
+  }
+
+  @override
+  String daysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوماً',
+      few: '$count أيام',
+      two: 'يومين',
+      one: 'يوم واحد',
+    );
+    return 'قبل $_temp0';
+  }
+
+  @override
+  String monthsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شهراً',
+      few: '$count أشهر',
+      two: 'شهرين',
+      one: 'شهر واحد',
+    );
+    return 'قبل $_temp0';
+  }
+
+  @override
+  String yearsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سنة',
+      few: '$count سنوات',
+      two: 'سنتين',
+      one: 'سنة واحدة',
     );
     return 'قبل $_temp0';
   }
